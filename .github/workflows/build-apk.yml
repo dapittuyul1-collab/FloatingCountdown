@@ -13,11 +13,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract project ZIP
-        run: |
-          unzip -q FloatingCountdown_Project_dengan_Build_APK.zip -d extracted
-          mv extracted/FloatingCountdown_buildable/FloatingCountdown ./FloatingCountdown
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -29,12 +24,31 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Find and extract ZIP
+        run: |
+          ZIP=$(find . -type f -iname '*.zip' -print -quit)
+          if [ -z "$ZIP" ]; then
+            echo "File ZIP tidak ditemukan"
+            find . -maxdepth 3 -type f
+            exit 1
+          fi
+          mkdir extracted
+          unzip -q "$ZIP" -d extracted
+
       - name: Build APK
-        run: gradle assembleDebug
-        working-directory: FloatingCountdown
+        run: |
+          APP=$(find extracted -path '*/app/build.gradle' -print -quit)
+          if [ -z "$APP" ]; then
+            echo "File app/build.gradle tidak ditemukan"
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+          PROJECT=$(dirname "$(dirname "$APP")")
+          gradle -p "$PROJECT" assembleDebug
+          echo "APK_PATH=$PROJECT/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: FloatingCountdown-APK
-          path: FloatingCountdown/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
